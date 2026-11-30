@@ -64,9 +64,13 @@
     let device;
     if (prefer === 'phone') {
       const {js} = await sp('GET', '/me/player/devices');
-      const phone = (js.devices || []).find(d => d.type === 'Smartphone' && !d.is_restricted);
-      if (!phone) return {ok: false, reason: 'no_phone'};
-      device = phone.id;
+      let remembered = null; try { remembered = localStorage.getItem('rt.phone'); } catch (e) {}
+      const devs = js.devices || [];
+      // 1) o iPhone que já tocou antes; 2) qualquer celular disponível
+      const phone = devs.find(d => d.id === remembered) || devs.find(d => d.type === 'Smartphone' && !d.is_restricted);
+      if (phone) { device = phone.id; try { localStorage.setItem('rt.phone', phone.id); } catch (e) {} }
+      else if (remembered) device = remembered;          // tenta acordar o iPhone lembrado
+      else return {ok: false, reason: 'no_phone'};
     }
     const body = id ? {context_uri: 'spotify:playlist:' + id, ...(uri ? {offset: {uri}} : {})} : {uris: [uri]};
     let {st} = await sp('PUT', '/me/player/play', body, device ? {device_id: device} : undefined);
@@ -76,6 +80,7 @@
       ({st} = await sp('PUT', '/me/player/play', body, {device_id: (devs.find(d => d.type === 'Smartphone') || devs[0]).id}));
     }
     if ([200, 202, 204].includes(st)) return {ok: true};
+    if (st === 404 && prefer === 'phone') return {ok: false, reason: 'no_phone'};
     return {ok: false, reason: st === 403 ? 'premium' : st === 401 ? 'login' : 'error'};
   }
   const trackCache = {};

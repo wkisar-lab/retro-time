@@ -427,19 +427,36 @@ async function recPlay() {
     await startPlaying();
   } finally { busy = false; }
 }
-async function startPlaying() {
+async function startPlaying(retries = 0) {
   // cada fita começa numa música sorteada
   let first; try { const all = await tracksOf(loaded); if (all.length) first = all[Math.floor(Math.random() * all.length)].uri; } catch (e) {}
-  let r; try { r = await api('/api/play', {id: loaded.id, uri: first, prefer: PREFER}); } catch (e) { latchPlay(false); note('Não consegui falar com o Mac. Ele está ligado e no mesmo Wi‑Fi?'); return; }
-  if (r.ok) { started = true; now.playing = true; progBase = 0; progAt = Date.now(); keepAwake(); setTimeout(refresh, 800); setTimeout(refresh, 2200); return; }
+  let r; try { r = await api('/api/play', {id: loaded.id, uri: first, prefer: PREFER}); } catch (e) { latchPlay(false); note('Não consegui falar com o Spotify. Confira a internet e tente de novo.'); return; }
+  if (r.ok) { $('#note').hidden = true; started = true; now.playing = true; progBase = 0; progAt = Date.now(); latchPlay(true); keepAwake(); setTimeout(refresh, 800); setTimeout(refresh, 2200); return; }
+  // o Spotify do iPhone pode demorar um instante para "aparecer" depois de acordar
+  if ((r.reason === 'no_phone' || r.reason === 'no_device') && retries > 0) { await sleep(1300); return startPlaying(retries - 1); }
   latchPlay(false); SFX.pop();
   const open = `<br><a href="${loaded.link}">Abrir “${esc(loaded.name)}” no Spotify</a>`;
-  if (r.reason === 'no_phone') note('Abra o app do <b>Spotify no iPhone</b> (dê play e pause em qualquer música, para ele “acordar”) e aperte o PLAY de novo.', 12000);
-  else if (r.reason === 'no_device') note('O Spotify não está aberto em nenhum aparelho. Abra o app do Spotify (no celular ou no Mac) e aperte o PLAY de novo.' + open, 12000);
+  const wake = `<br><a href="#" onclick="wakeSpotify();return false">▶ Acordar o Spotify</a><br><small>O Spotify abre; volte pelo “◀” no canto de cima da tela e a fita começa sozinha.</small>`;
+  if (r.reason === 'no_phone' || (r.reason === 'no_device' && ON_PHONE)) note('O Spotify do iPhone está dormindo.' + wake, 600000);
+  else if (r.reason === 'no_device') note('O Spotify não está aberto em nenhum aparelho. Abra o app do Spotify e aperte o PLAY de novo.' + open, 12000);
   else if (r.reason === 'premium') note('O Spotify só deixa outros apps darem o play em contas Premium.' + open, 12000);
   else if (r.reason === 'login') note('Entre de novo no Spotify.<br><a href="#" onclick="spLogin();return false">▶ Entrar no Spotify</a>', 600000);
   else note('A fita enroscou. Tente de novo.' + open);
 }
+/* acorda o Spotify do iPhone e, quando você voltar, dá o play sozinho */
+let wakePending = false;
+function wakeSpotify() {
+  wakePending = true; $('#note').hidden = true;
+  location.href = 'spotify:';
+}
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !wakePending) return;
+  wakePending = false;
+  if (!loaded) return;
+  note('Voltou! Colocando a fita para tocar…', 4000);
+  await sleep(700); latchPlay(true); SFX.tchunk();
+  startPlaying(4);
+});
 async function onPlay() {
   poke(); if (busy || !loaded || now.playing) return;
   SFX.tchunk(); latchPlay(true);

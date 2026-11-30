@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retro Time</title>
+<meta name="theme-color" content="#120e0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Retro Time">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" as="image" href="v4/titulo.jpg">
+<link rel="preload" as="image" href="v4/estante-22.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Caveat+Brush&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Retro Time: foto de título → estante com as 22 fitas → gravador de frente (vídeo) → janela do walkman com a fita da playlist e a etiqueta da música */
+:root{--ink:#efeae2;--mute:#b3ada4;--orange:#ff7a2f;--glass:#121115b8;--hand:'Caveat Brush',cursive;--ui:'Inter',system-ui,-apple-system,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:#120e0b;color:var(--ink);font-family:var(--ui)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+[hidden]{display:none!important}
+#fade{position:fixed;inset:0;z-index:70;background:#000;opacity:0;pointer-events:none;transition:opacity .3s}
+
+/* ============ TÍTULO (foto) ============ */
+#splash{position:fixed;inset:0;z-index:90;overflow:hidden;background:#140d08;transition:opacity .8s;cursor:pointer}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:kb 3.2s ease-out both}
+@keyframes kb{from{transform:scale(1.12);filter:brightness(.6)}to{transform:scale(1);filter:brightness(1)}}
+
+/* ============ ESTANTE ============ */
+#shelf{min-height:100vh;overflow-x:hidden;background:#d9cbb4}
+.rack{position:relative;left:50%;transform:translateX(-50%);width:calc(min(100vw,520px) * 768 / 500)}
+.rack img{display:block;width:100%;height:auto}
+.spine{position:absolute;left:28%;width:44.7%;border-radius:3px}
+.spine:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.pull{position:absolute;z-index:5;border-radius:3px;background-repeat:no-repeat;pointer-events:none}
+#nowchip{position:fixed;z-index:10;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  padding:9px 14px;border-radius:999px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;max-width:calc(100vw - 32px);box-shadow:0 8px 20px #0006,inset 0 0 0 1px #ffffff1c}
+#nowchip i{width:8px;height:8px;border-radius:50%;background:var(--orange);box-shadow:0 0 10px var(--orange);flex:none}
+#nowchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ============ PALCOS ============ */
+.stage{position:fixed;inset:0;overflow:hidden;background:#0a0908}
+#rec{background:#2a1c12}
+.photo{position:absolute;left:0;top:0;width:calc(768px * var(--s));height:calc(1376px * var(--s))}
+.photo>img,.photo>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* teclas da própria foto: um recorte que afunda */
+.pkey{position:absolute;cursor:pointer;background-repeat:no-repeat;border-radius:calc(4px * var(--s))}
+.pkey .cap{position:absolute;inset:0;background:inherit;border-radius:inherit;transition:transform .07s,filter .07s;pointer-events:none}
+.pkey.down .cap{transform:translateY(calc(7px * var(--s)));filter:brightness(.82)}
+.pkey.down::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(8px * var(--s));background:#000a;border-radius:inherit}
+#recPlay{left:calc(158px * var(--s));top:calc(1012px * var(--s));width:calc(90px * var(--s));height:calc(116px * var(--s));
+  background-image:url('v4/mesa-fim.jpg');background-size:calc(768px * var(--s)) calc(1376px * var(--s));background-position:calc(-158px * var(--s)) calc(-1012px * var(--s))}
+#recEject{left:calc(534px * var(--s));top:calc(1012px * var(--s));width:calc(70px * var(--s));height:calc(116px * var(--s));
+  background-image:url('v4/mesa-fim.jpg');background-size:calc(768px * var(--s)) calc(1376px * var(--s));background-position:calc(-534px * var(--s)) calc(-1012px * var(--s))}
+#tapeCut{position:absolute;left:calc(188px * var(--s));top:calc(680px * var(--s));width:calc(392px * var(--s));height:auto;inset:auto;
+  filter:drop-shadow(0 calc(14px * var(--s)) calc(16px * var(--s)) #0007);will-change:transform}
+/* a borda da tampa aberta fica na frente da fita: ela entra por baixo da tampa */
+#doorFront{position:absolute;left:0;top:calc(648px * var(--s));width:calc(768px * var(--s));height:calc(80px * var(--s));
+  background:url('v4/frente-vazio.jpg') no-repeat;background-size:calc(768px * var(--s)) calc(1376px * var(--s));background-position:0 calc(-648px * var(--s));pointer-events:none}
+/* a tampa: um recorte da foto fechada que gira a partir da dobradiça de cima */
+#doorClose{position:absolute;left:calc(86px * var(--s));top:calc(650px * var(--s));width:calc(540px * var(--s));height:calc(340px * var(--s));
+  background:url('v4/mesa-fim.jpg') no-repeat;background-size:calc(768px * var(--s)) calc(1376px * var(--s));background-position:calc(-86px * var(--s)) calc(-650px * var(--s));
+  transform-origin:50% 0;transform:perspective(calc(900px * var(--s))) rotateX(80deg);opacity:0;pointer-events:none;box-shadow:0 calc(10px * var(--s)) calc(24px * var(--s)) #0006}
+.recKeys{opacity:0;transition:opacity .2s}
+.recKeys.on{opacity:1}
+#recPlay.wait::after{content:"";position:absolute;inset:-8px;border-radius:12px;border:2px solid var(--orange);box-shadow:0 0 18px var(--orange);animation:ring 1.3s ease-out infinite;pointer-events:none}
+@keyframes ring{0%{transform:scale(.85);opacity:1}100%{transform:scale(1.18);opacity:0}}
+#recHint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);text-align:center;font:800 12px var(--ui);letter-spacing:.24em;color:#f3e3c8;text-shadow:0 1px 8px #000;opacity:0;transition:opacity .5s}
+#recHint.on{opacity:1;animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:.3}}
+.thunk{animation:thunk .22s}
+@keyframes thunk{40%{transform:translateY(3px)}}
+
+/* fita no walkman: foto da fita da playlist + carretéis girando + etiqueta da música */
+.reel{position:absolute;width:calc(112px * var(--s));height:calc(112px * var(--s));border-radius:50%;
+  background-image:var(--tape);background-repeat:no-repeat;background-size:calc(768px * var(--s)) calc(1376px * var(--s));will-change:transform}
+#reel1{left:calc(479px * var(--s));top:calc(432px * var(--s));background-position:calc(-479px * var(--s)) calc(-432px * var(--s))}
+#reel2{left:calc(479px * var(--s));top:calc(818px * var(--s));background-position:calc(-479px * var(--s)) calc(-818px * var(--s))}
+.lbl{position:absolute;left:calc(336px * var(--s));top:calc(314px * var(--s));width:calc(120px * var(--s));height:calc(744px * var(--s));pointer-events:none}
+.lbl .rot{position:absolute;left:50%;top:50%;width:calc(744px * var(--s));height:calc(120px * var(--s));transform:translate(-50%,-50%) rotate(-90deg)}
+/* papel da etiqueta (5 desenhos, cores da capa) */
+.lp{position:absolute;inset:0;border-radius:calc(7px * var(--s));overflow:hidden;background:var(--pc);color:var(--ik);
+  box-shadow:0 calc(1px * var(--s)) calc(2px * var(--s)) #0007,inset 0 0 0 1px #00000014,inset 0 0 calc(18px * var(--s)) #0000001f;
+  display:flex;flex-direction:column;justify-content:center;padding:calc(18px * var(--s)) calc(30px * var(--s)) calc(10px * var(--s)) calc(36px * var(--s));transition:background .6s}
+.lp::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.28;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.lp .tt,.lp .ar,.lp .mt{position:relative;z-index:1;align-self:flex-start;white-space:nowrap}
+.lp .tt{font-size:calc(var(--fs,50) * 1px * var(--s));line-height:1.08}
+.lp .ar{font:600 calc(14px * var(--s)) 'Oswald',sans-serif;letter-spacing:.16em;text-transform:uppercase;margin-top:calc(5px * var(--s));opacity:.8}
+.lp .mt{position:absolute;right:calc(18px * var(--s));top:calc(22px * var(--s));font:600 calc(11px * var(--s)) 'Oswald',sans-serif;letter-spacing:.18em;opacity:.55}
+.lp.d1{border-top:calc(16px * var(--s)) solid var(--ac);background:repeating-linear-gradient(180deg,transparent 0 calc(33px * var(--s)),#0000001a calc(33px * var(--s)) calc(34px * var(--s))),var(--pc)}
+.lp.d2{box-shadow:inset 0 calc(9px * var(--s)) 0 var(--ac),inset 0 calc(14px * var(--s)) 0 var(--pc),inset 0 calc(17px * var(--s)) 0 var(--ik),inset 0 calc(-9px * var(--s)) 0 var(--ac),0 1px 2px #0007}
+.lp.d3{padding-left:calc(150px * var(--s))}
+.lp.d3::before{content:"A";position:absolute;left:0;top:0;bottom:0;width:calc(120px * var(--s));background:var(--ac);color:var(--pc);display:grid;place-items:center;
+  font:700 calc(54px * var(--s)) 'Oswald',sans-serif;z-index:1}
+.lp.d4{--pc:var(--dk);--ik:#f4efe6;border-top:calc(7px * var(--s)) solid var(--ac)}
+.lp.d5{border-top:calc(12px * var(--s)) solid var(--ac);padding-left:calc(64px * var(--s));
+  background:linear-gradient(90deg,transparent calc(48px * var(--s)),#d8524a88 calc(48px * var(--s)) calc(50px * var(--s)),transparent calc(50px * var(--s))),
+  repeating-linear-gradient(180deg,transparent 0 calc(27px * var(--s)),#7a9cc855 calc(27px * var(--s)) calc(28px * var(--s))),var(--pc)}
+.write{animation:write 1.1s cubic-bezier(.4,0,.3,1) both}
+@keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+
+/* ============ TECLAS DE WALKMAN (foto) ============ */
+#deckWrap{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(calc(100vw - 16px),470px);transition:opacity 1.2s}
+#nowline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 8px 8px;text-shadow:0 1px 6px #000}
+#nowline .t{font:700 13px var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#nowline .t em{font-style:normal;font-weight:500;color:var(--mute)}
+#nowline .c{font:600 12px ui-monospace,Menlo,monospace;color:#ff9a52;letter-spacing:.12em;font-variant-numeric:tabular-nums;flex:none}
+#deck{position:relative;width:100%;aspect-ratio:1525/535;border-radius:14px;overflow:hidden;
+  background:url('v4/teclas.jpg') center/100% 100% no-repeat;box-shadow:0 12px 30px #000c}
+.dkey{position:absolute;top:20.6%;height:54.2%;background-image:url('v4/teclas.jpg');background-repeat:no-repeat;border-radius:4px;cursor:pointer}
+.dkey .cap{position:absolute;inset:0;background:inherit;border-radius:inherit;transition:transform .07s,filter .07s;pointer-events:none}
+.dkey.down .cap{transform:translateY(6%);filter:brightness(.8)}
+.dkey.down::before{content:"";position:absolute;left:0;right:0;top:0;height:7%;background:#000b;border-radius:inherit}
+.dkey:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.dkey.play.down::after{content:"";position:absolute;left:32%;right:32%;bottom:8%;height:3px;border-radius:2px;background:#ff7a2f;box-shadow:0 0 8px #ff7a2f}
+.idle #deckWrap{opacity:.07}
+#walkPhoto{transition:transform 1.4s cubic-bezier(.4,0,.2,1)}
+.idle #walkPhoto{transform:translateY(var(--idleShift,0px))}
+
+/* lista */
+#scrim{position:fixed;inset:0;z-index:29;background:#0007}
+#sheet{position:fixed;z-index:30;left:50%;width:min(100vw,520px);bottom:var(--deckH,190px);max-height:calc(100vh - var(--deckH,190px) - env(safe-area-inset-top,0px) - 30px);display:flex;flex-direction:column;
+  background:repeating-linear-gradient(180deg,#f4f0e7 0 31px,#cfd8ea 31px 32px);color:#1b1b20;border-radius:20px 20px 0 0;
+  box-shadow:0 -20px 50px #000a;padding-bottom:6px;transform:translate(-50%,calc(100% + var(--deckH,190px) + 20px));transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+#sheet.open{transform:translate(-50%,0)}
+#sheet li.cur .nm{color:#c0504d}
+#sheet li.cur .n::before{content:"▶ ";font-size:12px}
+#sheet li.done{opacity:.45}
+#sheet .count{font:600 11px var(--ui);letter-spacing:.12em;color:#8a8590;margin-left:10px}
+#sheet header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 10px;background:#f4f0e7;border-radius:20px 20px 0 0;border-bottom:2px solid #e08a8a}
+#sheet h2{font:400 30px var(--hand);transform:rotate(-1.5deg)}
+#sheet header button{font:700 12px var(--ui);letter-spacing:.14em;color:#6a6670}
+#sheet ol{list-style:none;overflow:auto;padding:4px 20px 0}
+#sheet li button{width:100%;display:grid;grid-template-columns:30px 1fr;align-items:baseline;gap:0 8px;text-align:left;padding:7px 0}
+#sheet .n{font:400 20px var(--hand);color:#c0504d}
+#sheet .nm{font:400 22px/1.1 var(--hand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet .ar2{grid-column:2;font:500 12px var(--ui);color:#6a6670;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet .empty{font:500 14px var(--ui);color:#6a6670;padding:16px 0}
+#note{position:fixed;z-index:80;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 16px);width:min(440px,calc(100% - 32px));
+  background:#f4f0e7;color:#1b1b20;padding:14px 16px;border-radius:12px;font-size:14px;line-height:1.45;box-shadow:0 12px 30px #000a}
+#note a{color:#1b1b20;font-weight:700;display:inline-block;margin-top:6px}
+@media (prefers-reduced-motion:reduce){.write,#splash img,#recHint.on,#recPlay.wait::after{animation:none}}
+</style>
+</head>
+<body>
+<div id="fade"></div>
+
+<div id="splash" role="button" aria-label="Entrar"><img src="v4/titulo.jpg" alt="Retro Time"></div>
+
+<!-- ============ ESTANTE ============ -->
+<section id="shelf">
+  <button id="nowchip" hidden><i></i><span id="nowtxt"></span></button>
+  <div class="rack" id="rack"><img src="v4/estante-22.jpg" alt="Porta-fitas de madeira com as 22 fitas" id="rackImg"></div>
+</section>
+
+<!-- ============ GRAVADOR (de frente) ============ -->
+<section id="rec" class="stage" hidden>
+  <div class="photo" id="recPhoto">
+    <img src="v4/mesa-ini.jpg" alt="" id="recStart">
+    <video id="recVid" muted playsinline preload="auto" poster="v4/mesa-ini.jpg"></video>
+    <img src="v4/mesa-fim.jpg" alt="" id="recEnd" style="opacity:0">
+    <button class="pkey recKeys" id="recPlay" aria-label="Apertar PLAY do gravador"><span class="cap"></span></button>
+    <button class="pkey recKeys" id="recEject" aria-label="Tirar a fita"><span class="cap"></span></button>
+  </div>
+  <div id="recHint">APERTE O PLAY DO GRAVADOR</div>
+</section>
+
+<!-- ============ WALKMAN ============ -->
+<section id="walk" class="stage" hidden>
+  <div class="photo" id="walkPhoto">
+    <img id="tapeImg" src="v4/fitas/00.jpg" alt="">
+    <div class="reel" id="reel1"></div><div class="reel" id="reel2"></div>
+    <div class="lbl"><div class="rot"><div class="lp d1" id="lp"><span class="mt" id="lMt"></span><div class="tt" id="lT"></div><div class="ar" id="lA"></div></div></div></div>
+  </div>
+</section>
+
+<div id="deckWrap" hidden>
+  <div id="nowline"><span class="t" id="dT"></span><span class="c" id="ctr">0:00</span></div>
+  <div id="deck">
+    <button class="dkey" data-k="rew" aria-label="Música anterior"><span class="cap"></span></button>
+    <button class="dkey play" data-k="play" aria-label="Tocar"><span class="cap"></span></button>
+    <button class="dkey" data-k="ff" aria-label="Próxima música"><span class="cap"></span></button>
+    <button class="dkey" data-k="stop" aria-label="Parar"><span class="cap"></span></button>
+    <button class="dkey" data-k="list" aria-label="A seguir"><span class="cap"></span></button>
+    <button class="dkey" data-k="eject" aria-label="Tirar a fita"><span class="cap"></span></button>
+  </div>
+</div>
+
+<div id="scrim" hidden></div>
+<section id="sheet" aria-label="A seguir">
+  <header><h2>lado A<span class="count" id="qCount"></span></h2><button id="closeSheet">FECHAR</button></header>
+  <ol id="queue"></ol>
+</section>
+<div id="note" hidden></div>
+
+<script src="playlists.js"></script>
+<script src="spotify.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = ms => { const t = Math.max(0, Math.floor(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const ON_PHONE = /iPhone|iPad|Android/i.test(navigator.userAgent);
+const PREFER = ON_PHONE ? 'phone' : undefined;   // no celular, toca no próprio celular
+const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+
+/* ordem das lombadas (centro y = 113 + i × 56,4 px na foto 768 × 1376); a fita i é v4/fitas/ii.jpg */
+const ORDER = ['Ariel','Música de Jogos','Worship e Adoração','Pop Divas','Metal','Metal Sinfônico','Hip Hop & Trap & Bichos Mais','K-POP','Música Anos 80',
+  'Anos 90','Anos 2000','Rock Nacional','Lo-fi, Chill & Eletrônica','Anime & J-Rock','Metal e Rock Cristão','Rock','Emo & Pop Punk','Pop Hits',
+  'Anos 70 e Clássicos','Anos 2010','Anos 2020','Disney, Filmes & Musicais'];
+/* letras possíveis para cada estilo: [família, peso, tamanho base]; cada artista fica sempre com a mesma */
+const F = (f, w = 400, s = 50) => [f, w, s];
+const FONTS = {
+  'Ariel': [F('Caveat Brush', 400, 54), F('Homemade Apple', 400, 34), F('Nanum Pen Script', 400, 62)],
+  'Música de Jogos': [F('Press Start 2P', 400, 24), F('VT323', 400, 56), F('Silkscreen', 400, 36)],
+  'Worship e Adoração': [F('Cinzel', 600, 40), F('Cormorant Garamond', 600, 50), F('Great Vibes', 400, 54)],
+  'Pop Divas': [F('Pacifico', 400, 42), F('Playfair Display', 800, 44), F('Satisfy', 400, 52)],
+  'Metal': [F('Metal Mania', 400, 52), F('New Rocker', 400, 48), F('Pirata One', 400, 54)],
+  'Metal Sinfônico': [F('UnifrakturMaguntia', 400, 48), F('Cinzel Decorative', 700, 36), F('Pirata One', 400, 54)],
+  'Hip Hop & Trap & Bichos Mais': [F('Permanent Marker', 400, 44), F('Bangers', 400, 50), F('Rubik Mono One', 400, 32)],
+  'K-POP': [F('Fredoka', 600, 46), F('Baloo 2', 700, 46), F('Gaegu', 700, 54)],
+  'Música Anos 80': [F('Audiowide', 400, 38), F('Monoton', 400, 38), F('Righteous', 400, 44)],
+  'Anos 90': [F('Bungee', 400, 38), F('Rubik Mono One', 400, 30), F('Permanent Marker', 400, 44)],
+  'Anos 2000': [F('Orbitron', 700, 34), F('Michroma', 400, 30), F('Exo 2', 700, 44)],
+  'Rock Nacional': [F('Oswald', 600, 48), F('Bebas Neue', 400, 56), F('Rock Salt', 400, 30)],
+  'Lo-fi, Chill & Eletrônica': [F('Caveat', 600, 56), F('Gaegu', 700, 54), F('Reenie Beanie', 400, 58)],
+  'Anime & J-Rock': [F('Potta One', 400, 40), F('Dela Gothic One', 400, 38), F('Mochiy Pop One', 400, 36)],
+  'Metal e Rock Cristão': [F('Pirata One', 400, 54), F('Cinzel', 700, 38), F('New Rocker', 400, 48)],
+  'Rock': [F('Rock Salt', 400, 30), F('Bebas Neue', 400, 56), F('Permanent Marker', 400, 44)],
+  'Emo & Pop Punk': [F('Permanent Marker', 400, 44), F('Rock Salt', 400, 30), F('Special Elite', 400, 40)],
+  'Pop Hits': [F('Righteous', 400, 44), F('Pacifico', 400, 42), F('Baloo 2', 700, 46)],
+  'Anos 70 e Clássicos': [F('Shrikhand', 400, 40), F('Monoton', 400, 36), F('Righteous', 400, 44)],
+  'Anos 2010': [F('Montserrat', 800, 38), F('Bebas Neue', 400, 56), F('Pacifico', 400, 42)],
+  'Anos 2020': [F('Syne', 800, 40), F('Space Grotesk', 700, 42), F('Unbounded', 700, 34)],
+  'Disney, Filmes & Musicais': [F('Grandstander', 700, 42), F('Mountains of Christmas', 700, 46), F('Pacifico', 400, 42)]
+};
+const fontLoaded = {};
+async function loadFont([fam, w]) {
+  if (!fontLoaded[fam]) {
+    const l = document.createElement('link'); l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${fam.replace(/ /g, '+')}:wght@${w}&display=swap`; document.head.appendChild(l);
+    fontLoaded[fam] = new Promise(r => { l.onload = r; l.onerror = r; }).then(() => document.fonts.load(`${w} 40px "${fam}"`)).catch(() => {});
+  }
+  await Promise.race([fontLoaded[fam], sleep(1500)]);
+}
+
+let lists = [], byId = {}, st = {}, now = {}, freeAccount = false;
+let screen = 'shelf', busy = false, loaded = null, started = false, curUri = null, idleT, progBase = 0, progAt = 0, recReady = false, trackNo = 0;
+
+let noteT;
+function note(html, ms = 9000) { const n = $('#note'); n.innerHTML = html; n.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => n.hidden = true, ms); }
+const fade = on => { $('#fade').style.opacity = on ? 1 : 0; return sleep(320); };
+
+/* ---------- sons mecânicos ---------- */
+let AC;
+const ac = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
+function noise(dur, f, vol, q = 1) { try { const a = ac(), n = Math.max(1, a.sampleRate * dur | 0), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
+  s.buffer = b; fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(fl).connect(g).connect(a.destination); s.start(t); return {fl, t}; } catch (e) { return {}; } }
+function tone(f0, f1, dur, type, vol) { try { const a = ac(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur); } catch (e) {} }
+const SFX = {
+  snap: () => { noise(.03, 3500, .4, 2); setTimeout(() => noise(.025, 2400, .3, 3), 50); },
+  slide: () => { const {fl, t} = noise(.5, 700, .14, .8); if (fl) fl.frequency.exponentialRampToValueAtTime(2600, t + .5); },
+  clunk: () => { tone(150, 50, .2, 'sine', .5); noise(.07, 1100, .4); },
+  click: () => noise(.02, 4200, .35, 4),
+  tchunk: () => { SFX.click(); setTimeout(() => { tone(115, 42, .22, 'sine', .55); noise(.09, 650, .35); }, 35); },
+  pop: () => { noise(.025, 3000, .3); setTimeout(() => tone(260, 140, .08, 'triangle', .2), 20); },
+  whir: up => { SFX.tchunk(); tone(up ? 220 : 650, up ? 750 : 200, .6, 'sawtooth', .04); noise(.55, 1600, .06, .5); },
+};
+
+/* ---------- cor da capa do álbum ---------- */
+const colorCache = {};
+function rgb2hsv(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [((h * 60) + 360) % 360 / 360, mx ? d / mx : 0, mx]; }
+function hsv2rgb(h, s, v) { const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5) * 255, f(3) * 255, f(1) * 255]; }
+const hex2 = h => [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const mix = (h, t) => { const c = hex2(h), d = t < 0 ? 0 : 255, a = Math.abs(t); return rgb2hex(c.map(v => v + (d - v) * a)); };
+async function colorOf(url) {
+  if (!url) return '#c8352b'; if (colorCache[url]) return colorCache[url];
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.crossOrigin = 'anonymous'; i.src = url; });
+    const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 40, 40);
+    const d = x.getImageData(0, 0, 40, 40).data, bins = Array.from({length: 24}, () => ({w: 0, r: 0, g: 0, b: 0})); let ar = 0, ag = 0, ab = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; ar += r; ag += g; ab += b; n++;
+      const [h, s, v] = rgb2hsv(r, g, b); if (v < .2 || s < .28) continue; const w = s * s * v, B = bins[Math.floor(h * 24) % 24]; B.w += w; B.r += r * w; B.g += g * w; B.b += b * w; }
+    const best = bins.reduce((a, b) => b.w > a.w ? b : a);
+    let [h, s, v] = best.w > 3 ? rgb2hsv(best.r / best.w, best.g / best.w, best.b / best.w) : rgb2hsv(ar / n, ag / n, ab / n);
+    if (best.w > 3) { s = Math.max(s, .55); v = Math.min(Math.max(v, .55), .85); } else { s = Math.min(s, .12); v = Math.min(Math.max(v, .3), .55); }
+    return colorCache[url] = rgb2hex(hsv2rgb(h, s, v));
+  } catch (e) { return '#c8352b'; }
+}
+
+/* ---------- fotos cobrindo a tela; no walkman a fita fica acima das teclas ---------- */
+function fitStages() {
+  const W = innerWidth, H = innerHeight, s = Math.max(W / 768, H / 1376), left = (W - 768 * s) / 2;
+  const rp = $('#recPhoto'); rp.style.setProperty('--s', s); rp.style.left = left + 'px'; rp.style.top = (H - 1376 * s) / 2 + 'px';
+  const deckH = (Math.min(W - 16, 470) * 535 / 1525) + 40;
+  const wp = $('#walkPhoto'), target = (H - deckH) / 2 - 6;
+  let top = target - 686 * s; top = Math.min(0, Math.max(top, H - deckH - 1376 * s));
+  wp.style.setProperty('--s', s); wp.style.left = left + 'px'; wp.style.top = top + 'px';
+  const centered = Math.min(0, Math.max(H / 2 - 686 * s, H - 1376 * s));
+  document.body.style.setProperty('--idleShift', (centered - top) + 'px');
+  document.body.style.setProperty('--deckH', (deckH + 8) + 'px');
+}
+
+/* ---------- estante ---------- */
+function buildRack() {
+  const rack = $('#rack');
+  ORDER.forEach((name, i) => {
+    const p = lists.find(x => x.name === name); if (!p) return;
+    p.tape = `v4/fitas/${String(i).padStart(2, '0')}.jpg`;
+    const y = 113 + i * 56.4;
+    const b = document.createElement('button'); b.className = 'spine'; b.setAttribute('aria-label', 'Tocar ' + p.name);
+    b.style.top = ((y - 23) / 1376 * 100) + '%'; b.style.height = (46 / 1376 * 100) + '%';
+    b.onclick = () => pick(p, b); rack.appendChild(b);
+    new Image().src = p.tape; // já deixa a foto da fita pronta
+  });
+}
+function setTape(p) {
+  $('#tapeImg').src = p.tape; $('#walkPhoto').style.setProperty('--tape', `url('${p.tape}')`);
+}
+async function pick(p, btn) {
+  if (busy) return; busy = true;
+  try {
+    SFX.snap();
+    const rack = $('#rack'), img = $('#rackImg'), r = btn.getBoundingClientRect(), rr = rack.getBoundingClientRect();
+    const pull = document.createElement('div'); pull.className = 'pull';
+    Object.assign(pull.style, {left: (r.left - rr.left) + 'px', top: (r.top - rr.top) + 'px', width: r.width + 'px', height: r.height + 'px',
+      backgroundImage: `url('${img.src}')`, backgroundSize: `${rr.width}px auto`, backgroundPosition: `${-(r.left - rr.left)}px ${-(r.top - rr.top)}px`});
+    rack.appendChild(pull);
+    await pull.animate([{transform: 'none', boxShadow: '0 0 0 #0000'}, {transform: 'translateX(-5%) scale(1.07)', boxShadow: '0 18px 30px #000c'}],
+      {duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards'}).finished;
+    SFX.slide(); await sleep(120);
+    await fade(true); pull.remove();
+    loaded = p; started = false; curUri = null; trackNo = 0; setTape(p);
+    await setLabel({track: p.name, artist: 'Retro Time · ' + (p.persona ? 'persona' : 'playlist'), thumb: p.cover}, false);
+    show('rec'); await playRecVideo();
+  } finally { busy = false; }
+}
+async function playRecVideo() {
+  const v = $('#recVid'), end = $('#recEnd'), hint = $('#recHint');
+  end.style.opacity = 0; hint.classList.remove('on');
+  document.querySelectorAll('.recKeys').forEach(k => k.classList.remove('on')); $('#recPlay').classList.remove('wait');
+  try { v.pause(); v.currentTime = 0; } catch (e) {}
+  await fade(false); await sleep(250);
+  let ok = false;
+  try { await v.play(); ok = true; } catch (e) {}
+  if (ok) {
+    // vídeo curto: a porta fecha sobre a fita (≈1,4 s)
+    setTimeout(() => { SFX.snap(); setTimeout(() => SFX.clunk(), 40); thunk($('#recPhoto')); }, 1050);
+    await new Promise(r => { v.onended = r; setTimeout(r, (v.duration || 1.4) * 1000 + 400); });
+  } else {
+    end.animate([{opacity: 0}, {opacity: 1}], {duration: 380, fill: 'forwards'}); await sleep(380); SFX.snap();
+  }
+  end.style.opacity = 1;
+  document.querySelectorAll('.recKeys').forEach(k => k.classList.add('on'));
+  hint.classList.add('on'); $('#recPlay').classList.add('wait');
+}
+function thunk(el) { el.classList.remove('thunk'); void el.offsetWidth; el.classList.add('thunk'); }
+function show(s) {
+  screen = s;
+  $('#shelf').hidden = s !== 'shelf'; $('#rec').hidden = s !== 'rec'; $('#walk').hidden = s !== 'walk';
+  $('#deckWrap').hidden = s !== 'walk';
+  if (s === 'shelf') { closeSheet(); updateChip(); document.body.classList.remove('idle'); releaseWake(); }
+  fitStages(); poke();
+}
+
+/* ---------- etiqueta: cor da capa, letra do artista e desenho de cada música ---------- */
+async function setLabel(t, write) {
+  const pool = FONTS[loaded && loaded.name] || FONTS['Ariel'];
+  const font = pool[hash(t.artist || t.track) % pool.length];
+  const design = 'd' + (1 + hash(t.track) % 5);
+  const C = await colorOf(t.thumb || t.art || (loaded && loaded.cover));
+  await loadFont(font);
+  const lp = $('#lp'), T = $('#lT'), A = $('#lA');
+  lp.className = 'lp ' + design;
+  lp.style.setProperty('--ac', C); lp.style.setProperty('--pc', mix(C, .84)); lp.style.setProperty('--dk', mix(C, -.6)); lp.style.setProperty('--ik', '#17171a');
+  let name = t.track || ''; if (name.length > 42) name = name.slice(0, 41) + '…';
+  T.style.fontFamily = `"${font[0]}", 'Caveat Brush', cursive`; T.style.fontWeight = font[1];
+  T.textContent = name; A.textContent = t.artist || '';
+  $('#lMt').textContent = trackNo ? 'LADO A · ' + String(trackNo).padStart(2, '0') : 'C-90';
+  let fs = font[2]; T.style.setProperty('--fs', fs);
+  await new Promise(r => requestAnimationFrame(r));
+  const max = lp.clientWidth - parseFloat(getComputedStyle(lp).paddingLeft) - parseFloat(getComputedStyle(lp).paddingRight) - 4;
+  if (max > 0) while (T.scrollWidth > max && fs > 14) { fs -= 2; T.style.setProperty('--fs', fs); }
+  [T, A].forEach(el => { el.classList.remove('write'); if (write) { void el.offsetWidth; el.classList.add('write'); } });
+}
+
+/* ---------- teclas do walkman (recortes da foto) ---------- */
+const KEYX = {rew: [52, 280], play: [291, 515], ff: [531, 755], stop: [771, 993], list: [1009, 1231], eject: [1241, 1468]};
+const K = {};
+function buildDeck() {
+  document.querySelectorAll('.dkey').forEach(b => {
+    const [x0, x1] = KEYX[b.dataset.k]; K[b.dataset.k] = b;
+    b.style.left = (x0 / 1525 * 100) + '%'; b.style.width = ((x1 - x0) / 1525 * 100) + '%';
+  });
+  sizeDeckKeys();
+}
+function sizeDeckKeys() {   // o recorte de cada tecla mostra a mesma parte da foto
+  const d = $('#deck'), W = d.clientWidth, H = d.clientHeight; if (!W) return;
+  document.querySelectorAll('.dkey').forEach(b => {
+    b.style.backgroundSize = `${W}px ${H}px`; b.style.backgroundPosition = `${-b.offsetLeft}px ${-b.offsetTop}px`;
+  });
+}
+const tap = (k, ms = 180) => { k.classList.add('down'); setTimeout(() => k.classList.remove('down'), ms); };
+const latchPlay = on => K.play && K.play.classList.toggle('down', on);
+async function recPlay() {
+  if (busy || !loaded || !$('#recPlay').classList.contains('wait')) return;
+  busy = true;
+  try {
+    const k = $('#recPlay'); k.classList.remove('wait'); k.classList.add('down'); $('#recHint').classList.remove('on');
+    SFX.tchunk();
+    if (freeAccount) { location.href = loaded.link; return; }
+    await sleep(380);
+    $('#recPhoto').animate([{transform: 'none'}, {transform: 'scale(1.25)'}], {duration: 450, easing: 'ease-in', fill: 'forwards'});
+    await fade(true); k.classList.remove('down'); $('#recPhoto').getAnimations().forEach(a => a.cancel());
+    show('walk'); sizeDeckKeys(); latchPlay(true); $('#dT').textContent = loaded.name; await fade(false);
+    await startPlaying();
+  } finally { busy = false; }
+}
+async function startPlaying() {
+  let r; try { r = await api('/api/play', {id: loaded.id, prefer: PREFER}); } catch (e) { latchPlay(false); note('Não consegui falar com o Mac. Ele está ligado e no mesmo Wi‑Fi?'); return; }
+  if (r.ok) { started = true; now.playing = true; progBase = 0; progAt = Date.now(); keepAwake(); setTimeout(refresh, 800); setTimeout(refresh, 2200); return; }
+  latchPlay(false); SFX.pop();
+  const open = `<br><a href="${loaded.link}">Abrir “${esc(loaded.name)}” no Spotify</a>`;
+  if (r.reason === 'no_phone') note('Abra o app do <b>Spotify no iPhone</b> (dê play e pause em qualquer música, para ele “acordar”) e aperte o PLAY de novo.', 12000);
+  else if (r.reason === 'no_device') note('O Spotify não está aberto em nenhum aparelho. Abra o app do Spotify (no celular ou no Mac) e aperte o PLAY de novo.' + open, 12000);
+  else if (r.reason === 'premium') note('O Spotify só deixa outros apps darem o play em contas Premium.' + open, 12000);
+  else if (r.reason === 'login') note('Entre de novo no Spotify.<br><a href="#" onclick="spLogin();return false">▶ Entrar no Spotify</a>', 600000);
+  else note('A fita enroscou. Tente de novo.' + open);
+}
+async function onPlay() {
+  poke(); if (busy || !loaded || now.playing) return;
+  SFX.tchunk(); latchPlay(true);
+  if (!started) { await startPlaying(); return; }
+  stopped = false; now.playing = true; progAt = Date.now(); keepAwake(); await api('/api/control/resume', {}); setTimeout(refresh, 600);
+}
+let stopped = false;   // true depois do segundo STOP: a música volta ao começo
+async function onStop() {
+  poke(); SFX.tchunk(); tap(K.stop);
+  if (!started) return;
+  if (now.playing) {            // 1º toque: pausa
+    now.playing = false; progBase += Date.now() - progAt; progAt = Date.now();
+    setTimeout(() => { latchPlay(false); SFX.pop(); }, 120); releaseWake();
+    await api('/api/control/pause', {}); setTimeout(refresh, 600);
+  } else if (!stopped) {        // 2º toque: cancela e rebobina até o começo
+    stopped = true; SFX.whir(false); fastUntil = performance.now() + 700; rewinding = true;
+    progBase = 0; progAt = Date.now(); $('#ctr').textContent = '0:00 / ' + fmt(now.duration || 0);
+    await api('/api/control/seek0', {}); setTimeout(() => { rewinding = false; refresh(); }, 800);
+  }
+}
+let fastUntil = 0, rewinding = false;
+async function onSkip(dir) {
+  poke(); tap(dir > 0 ? K.ff : K.rew, 420);
+  if (!started) { SFX.tchunk(); return; }
+  SFX.whir(dir > 0); fastUntil = performance.now() + 800;
+  await api('/api/control/' + (dir > 0 ? 'next' : 'prev'), {}); setTimeout(refresh, 700);
+}
+async function onEject() {
+  poke(); if (busy) return; busy = true;
+  try {
+    SFX.tchunk(); tap(K.eject, 220);
+    if (started && now.playing) api('/api/control/pause', {}).catch(() => {});
+    setTimeout(() => { latchPlay(false); SFX.pop(); }, 90);
+    await sleep(250); await fade(true);
+    loaded = null; started = false; curUri = null; now.playing = false;
+    show('shelf'); await fade(false);
+  } finally { busy = false; }
+}
+
+/* ---------- tela acesa enquanto toca ---------- */
+let wake = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
+function releaseWake() { try { wake && wake.release(); } catch (e) {} wake = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && screen === 'walk' && now.playing) keepAwake(); });
+
+/* ---------- minimalista ---------- */
+function poke() { document.body.classList.remove('idle'); clearTimeout(idleT);
+  if (screen === 'walk' && now.playing && !$('#sheet').classList.contains('open')) idleT = setTimeout(() => document.body.classList.add('idle'), 5000); }
+
+/* ---------- lista ---------- */
+async function tracksOf(p) {
+  if (!p.tracks) { try { p.tracks = (await api('/api/tracks?id=' + p.id)).tracks || []; } catch (e) { p.tracks = []; } }
+  return p.tracks;
+}
+async function openSheet() {
+  tap(K.list); SFX.tchunk(); $('#sheet').classList.add('open'); $('#scrim').hidden = false; clearTimeout(idleT); document.body.classList.remove('idle');
+  if (!loaded) return;
+  $('#queue').innerHTML = '<li class="empty">Carregando as músicas da fita…</li>';
+  const all = await tracksOf(loaded), cur = all.findIndex(t => t.uri === curUri);
+  $('#qCount').textContent = all.length + ' MÚSICAS';
+  $('#queue').innerHTML = all.length ? all.map((t, i) => `<li class="${i === cur ? 'cur' : i < cur ? 'done' : ''}"><button data-uri="${esc(t.uri)}"><span class="n">${i + 1}</span>
+    <span class="nm">${esc(t.track)}</span><span class="ar2">${esc(t.artist)} · ${fmt(t.duration)}</span></button></li>`).join('')
+    : '<li class="empty">Não consegui ler as músicas dessa playlist agora.</li>';
+  const c = $('#queue li.cur'); if (c) c.scrollIntoView({block: 'center'});
+}
+function closeSheet() { $('#sheet').classList.remove('open'); $('#scrim').hidden = true; poke(); }
+
+/* ---------- Spotify ---------- */
+async function refresh() {
+  try { now = await api('/api/now'); } catch (e) { return; }
+  updateChip();
+  if (!now.active) return;
+  if (!busy) { progBase = now.progress; progAt = Date.now(); }
+  if (!loaded || now.playlist !== loaded.id) return;
+  started = true; latchPlay(!!now.playing);
+  if (now.playing) keepAwake();
+  if (now.uri !== curUri) {
+    curUri = now.uri; stopped = false;
+    const all = await tracksOf(loaded); const ix = all.findIndex(t => t.uri === now.uri); trackNo = ix >= 0 ? ix + 1 : trackNo + 1;
+    $('#dT').innerHTML = `${esc(now.track)} <em>· ${esc(now.artist)}${now.device ? ' · 🔊 ' + esc(now.device) : ''}</em>`;
+    if (screen === 'walk') setLabel(now, true);
+  }
+  poke();
+}
+function updateChip() {
+  const p = now.active && byId[now.playlist];
+  $('#nowchip').hidden = !(screen === 'shelf' && p);
+  if (p) $('#nowtxt').textContent = `Tocando “${now.track}” · voltar ao walkman`;
+}
+async function resumeWalk() {
+  const p = byId[now.playlist]; if (!p || busy) return;
+  loaded = p; started = true; curUri = null; setTape(p);
+  await fade(true); show('walk'); sizeDeckKeys(); latchPlay(!!now.playing); await fade(false); refresh();
+}
+
+/* ---------- carretéis e contador ---------- */
+let a1 = 0, a2 = 0, last = performance.now();
+function loop(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  const fast = t < fastUntil ? 7 : 1;
+  if (screen === 'walk' && started && (now.playing || fast > 1 || rewinding)) {
+    const p = now.duration ? Math.min(1, (progBase + (now.playing ? Date.now() - progAt : 0)) / now.duration) : .5;
+    const rL = Math.sqrt(121 + 555 * (1 - p)), rR = Math.sqrt(121 + 555 * p);   // o lado com menos fita gira mais rápido
+    const dir = rewinding ? -1 : 1;
+    a1 += dir * 47.6 / rL * dt * fast * 57.3; a2 += dir * 47.6 / rR * dt * fast * 57.3;
+    $('#reel1').style.transform = `rotate(${-a1}deg)`; $('#reel2').style.transform = `rotate(${-a2}deg)`;
+    $('#ctr').textContent = fmt(progBase + (now.playing ? Date.now() - progAt : 0)) + ' / ' + fmt(now.duration || 0);
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- início ---------- */
+async function init() {
+  buildDeck();
+  K.play.onclick = onPlay; K.stop.onclick = onStop; K.ff.onclick = () => onSkip(1); K.rew.onclick = () => onSkip(-1);
+  K.eject.onclick = onEject; K.list.onclick = openSheet;
+  $('#recPlay').onclick = recPlay;
+  $('#recEject').onclick = async () => { if (busy) return; tap($('#recEject'), 200); SFX.tchunk(); await sleep(200); await fade(true); loaded = null; show('shelf'); await fade(false); };
+  $('#closeSheet').onclick = closeSheet; $('#scrim').onclick = closeSheet;
+  $('#nowchip').onclick = resumeWalk;
+  $('#queue').onclick = async e => { const b = e.target.closest('button'); if (!b || !loaded) return;
+    SFX.whir(true); fastUntil = performance.now() + 800; closeSheet(); await api('/api/play', {id: loaded.id, uri: b.dataset.uri, prefer: PREFER}); setTimeout(refresh, 800); };
+  addEventListener('pointerdown', poke);
+  addEventListener('resize', () => { fitStages(); sizeDeckKeys(); });
+  $('#recVid').src = 'v4/mesa-porta.mp4'; $('#recVid').load();
+  new Image().src = 'v4/mesa-fim.jpg';
+  $('#splash').onclick = () => $('#splash').classList.add('out');
+  setTimeout(() => $('#splash').classList.add('out'), 2600);
+  await window.spReady;
+  [st, lists] = await Promise.all([api('/api/status'), api('/api/playlists')]);
+  lists.forEach(p => byId[p.id] = p);
+  buildRack(); show('shelf'); requestAnimationFrame(loop);
+  freeAccount = !!(st.logged && st.product && st.product !== 'premium');
+  if (!st.logged) note('Para tocar, entre na sua conta do Spotify (só uma vez neste aparelho).<br><a href="#" onclick="spLogin();return false">▶ Entrar no Spotify</a>', 600000);
+  if (st.logged) { await refresh(); setInterval(refresh, 3000); }
+}
+init();
+</script>
+</body>
+</html>

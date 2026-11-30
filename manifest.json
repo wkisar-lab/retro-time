@@ -1,0 +1,22 @@
+{
+ "name": "Retro Time",
+ "short_name": "Retro Time",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#120e0b",
+ "theme_color": "#120e0b",
+ "icons": [
+  {
+   "src": "icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ]
+}

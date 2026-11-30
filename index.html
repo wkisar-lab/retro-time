@@ -41,6 +41,16 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   padding:9px 14px;border-radius:999px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;max-width:calc(100vw - 32px);box-shadow:0 8px 20px #0006,inset 0 0 0 1px #ffffff1c}
 #nowchip i{width:8px;height:8px;border-radius:50%;background:var(--orange);box-shadow:0 0 10px var(--orange);flex:none}
 #nowchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* luz de status do Spotify no iPhone */
+#phoneLed{position:fixed;z-index:25;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;align-items:center;gap:8px;
+  padding:9px 14px;border-radius:999px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:600 12px var(--ui);color:var(--ink);
+  box-shadow:0 8px 20px #0007,inset 0 0 0 1px #ffffff1c;white-space:nowrap}
+#phoneLed i{width:9px;height:9px;border-radius:50%;background:#6b6b6b;flex:none}
+#phoneLed.ok i{background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+#phoneLed.sleep i{background:#ff4d3d;box-shadow:0 0 8px #ff4d3d;animation:blink 1.1s steps(2) infinite}
+#phoneLed.sleep{cursor:pointer}
+#phoneLed.onwalk{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px)}
+.idle #phoneLed.ok{opacity:.08}
 
 /* ============ PALCOS ============ */
 .stage{position:fixed;inset:0;overflow:hidden;background:#0a0908}
@@ -196,6 +206,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <header><h2>lado A<span class="count" id="qCount"></span></h2><button id="closeSheet">FECHAR</button></header>
   <ol id="queue"></ol>
 </section>
+<button id="phoneLed" hidden><i></i><span id="ledTxt"></span></button>
 <div id="note" hidden></div>
 
 <script src="playlists.js"></script>
@@ -371,7 +382,7 @@ function show(s) {
   $('#shelf').hidden = s !== 'shelf'; $('#rec').hidden = s !== 'rec'; $('#walk').hidden = s !== 'walk';
   $('#deckWrap').hidden = s !== 'walk';
   if (s === 'shelf') { closeSheet(); updateChip(); document.body.classList.remove('idle'); releaseWake(); }
-  fitStages(); poke();
+  fitStages(); poke(); if (typeof checkPhone === 'function') checkPhone();
 }
 
 /* ---------- etiqueta: cor da capa, letra do artista e desenho de cada música ---------- */
@@ -441,7 +452,7 @@ async function startPlaying(retries = 0) {
   else if (r.reason === 'no_device') note('O Spotify não está aberto em nenhum aparelho. Abra o app do Spotify e aperte o PLAY de novo.' + open, 12000);
   else if (r.reason === 'premium') note('O Spotify só deixa outros apps darem o play em contas Premium.' + open, 12000);
   else if (r.reason === 'login') note('Entre de novo no Spotify.<br><a href="#" onclick="spLogin();return false">▶ Entrar no Spotify</a>', 600000);
-  else note('A fita enroscou. Tente de novo.' + open);
+  else note('A fita enroscou. Tente de novo.' + (r.detail ? `<br><small>(Spotify: ${esc(r.detail.status)} ${esc(r.detail.reason || r.detail.message || '')})</small>` : '') + open);
 }
 /* acorda o Spotify do iPhone e, quando você voltar, dá o play sozinho */
 let wakePending = false;
@@ -450,13 +461,29 @@ function wakeSpotify() {
   location.href = 'spotify:';
 }
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !wakePending) return;
+  if (document.visibilityState !== 'visible') return;
+  checkPhone(true);
+  if (!wakePending) return;
   wakePending = false;
-  if (!loaded) return;
+  if (!loaded || screen !== 'walk' || now.playing) return;
   note('Voltou! Colocando a fita para tocar…', 4000);
   await sleep(700); latchPlay(true); SFX.tchunk();
   startPlaying(4);
 });
+/* luz: verde = Spotify do iPhone pronto; vermelha = dormindo (toque para acordar) */
+let ledState = null;
+async function checkPhone(soon) {
+  if (!ON_PHONE || !st.logged || document.visibilityState !== 'visible') return;
+  let r; try { r = await api('/api/phone'); } catch (e) { return; }
+  if (!r || r.ready === undefined) return;          // versão do Mac: sem luz
+  const led = $('#phoneLed'); led.hidden = false;
+  ledState = r.ready ? 'ok' : 'sleep';
+  led.className = ledState + (screen === 'walk' ? ' onwalk' : '');
+  $('#ledTxt').textContent = r.ready ? (r.name || 'iPhone') + ' pronto' : 'Spotify dormindo · toque para acordar';
+  if (screen === 'walk' && r.ready) led.hidden = true;   // tocando: a linha das teclas já mostra o aparelho
+}
+$('#phoneLed').onclick = () => { if (ledState === 'sleep') wakeSpotify(); };
+setInterval(() => checkPhone(), 8000);
 async function onPlay() {
   poke(); if (busy || !loaded || now.playing) return;
   SFX.tchunk(); latchPlay(true);
@@ -590,7 +617,7 @@ async function init() {
   buildRack(); show('shelf'); requestAnimationFrame(loop);
   freeAccount = !!(st.logged && st.product && st.product !== 'premium');
   if (!st.logged) note('Para tocar, entre na sua conta do Spotify (só uma vez neste aparelho).<br><a href="#" onclick="spLogin();return false">▶ Entrar no Spotify</a>', 600000);
-  if (st.logged) { await refresh(); setInterval(refresh, 3000); }
+  if (st.logged) { await refresh(); setInterval(refresh, 3000); checkPhone(); }
 }
 init();
 </script>

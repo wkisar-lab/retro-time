@@ -60,28 +60,48 @@
     return {track: it.name || '', uri: it.uri, artist: (it.artists || []).map(a => a.name).join(', '), album: al.name || '',
       year: (al.release_date || '').slice(0, 4), art: (im[0] || {}).url, thumb: (im[im.length - 1] || {}).url, duration: it.duration_ms || 0}; };
 
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function deviceList() { const {st, js} = await sp('GET', '/me/player/devices'); return st === 200 ? (js.devices || []) : []; }
+  /* procura o iPhone; espera até waitMs, porque o Spotify demora para "aparecer" depois de acordar */
+  async function findPhone(waitMs) {
+    let remembered = null; try { remembered = localStorage.getItem('rt.phone'); } catch (e) {}
+    const t0 = Date.now();
+    for (;;) {
+      const devs = await deviceList();
+      const phone = devs.find(d => d.id === remembered && !d.is_restricted) || devs.find(d => d.type === 'Smartphone' && !d.is_restricted);
+      if (phone) { try { localStorage.setItem('rt.phone', phone.id); } catch (e) {} return phone; }
+      if (Date.now() - t0 >= waitMs) return null;
+      await wait(1000);
+    }
+  }
+  let lastError = null;
   async function play({id, uri, prefer}) {
-    let device;
-    if (prefer === 'phone') {
-      const {js} = await sp('GET', '/me/player/devices');
-      let remembered = null; try { remembered = localStorage.getItem('rt.phone'); } catch (e) {}
-      const devs = js.devices || [];
-      // 1) o iPhone que já tocou antes; 2) qualquer celular disponível
-      const phone = devs.find(d => d.id === remembered) || devs.find(d => d.type === 'Smartphone' && !d.is_restricted);
-      if (phone) { device = phone.id; try { localStorage.setItem('rt.phone', phone.id); } catch (e) {} }
-      else if (remembered) device = remembered;          // tenta acordar o iPhone lembrado
-      else return {ok: false, reason: 'no_phone'};
-    }
+    let device = null;
+    if (prefer === 'phone') { device = await findPhone(3000); if (!device) return {ok: false, reason: 'no_phone'}; }
+    else { const devs = await deviceList(); device = devs.find(d => d.is_active) || devs[0] || null; if (!device) return {ok: false, reason: 'no_device'}; }
+    // se o iPhone está lá mas parado, primeiro "puxa" a música para ele
+    if (!device.is_active) { await sp('PUT', '/me/player', {device_ids: [device.id], play: false}); await wait(700); }
     const body = id ? {context_uri: 'spotify:playlist:' + id, ...(uri ? {offset: {uri}} : {})} : {uris: [uri]};
-    let {st} = await sp('PUT', '/me/player/play', body, device ? {device_id: device} : undefined);
-    if (st === 404 && !device) {
-      const {js} = await sp('GET', '/me/player/devices'); const devs = js.devices || [];
-      if (!devs.length) return {ok: false, reason: 'no_device'};
-      ({st} = await sp('PUT', '/me/player/play', body, {device_id: (devs.find(d => d.type === 'Smartphone') || devs[0]).id}));
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const {st, js} = await sp('PUT', '/me/player/play', body, {device_id: device.id});
+      if ([200, 202, 204].includes(st)) { lastError = null; return {ok: true, device: device.name}; }
+      const er = js.error || {}; lastError = {status: st, message: er.message, reason: er.reason};
+      if (st === 401) return {ok: false, reason: 'login'};
+      if (st === 403 && er.reason === 'PREMIUM_REQUIRED') return {ok: false, reason: 'premium'};
+      if (st === 404) {                       // aparelho sumiu ou adormeceu: tenta acordar uma vez
+        if (attempt < 2) { await sp('PUT', '/me/player', {device_ids: [device.id], play: false}); await wait(1200); continue; }
+        return {ok: false, reason: prefer === 'phone' ? 'no_phone' : 'no_device'};
+      }
+      if ((st === 400 || st === 403) && body.offset) { delete body.offset; continue; }   // música sorteada indisponível: começa pela playlist
+      if (st === 429 || st >= 500 || st === 403) { await wait(700 * (attempt + 1)); continue; } // erro passageiro do Spotify
+      break;
     }
-    if ([200, 202, 204].includes(st)) return {ok: true};
-    if (st === 404 && prefer === 'phone') return {ok: false, reason: 'no_phone'};
-    return {ok: false, reason: st === 403 ? 'premium' : st === 401 ? 'login' : 'error'};
+    return {ok: false, reason: 'error', detail: lastError};
+  }
+  async function phoneStatus() {
+    const devs = await deviceList(); let remembered = null; try { remembered = localStorage.getItem('rt.phone'); } catch (e) {}
+    const phone = devs.find(d => d.id === remembered) || devs.find(d => d.type === 'Smartphone');
+    return {ready: !!phone, active: !!(phone && phone.is_active), name: phone ? phone.name : null};
   }
   const trackCache = {};
   async function tracks(id) {
@@ -115,6 +135,7 @@
     if (p === '/api/queue') { const {st, js} = await sp('GET', '/me/player/queue'); return {queue: st === 200 ? (js.queue || []).filter(Boolean).map(info).slice(0, 15) : []}; }
     if (p === '/api/tracks') return {tracks: await tracks(q.get('id'))};
     if (p === '/api/play') return play(body || {});
+    if (p === '/api/phone') return phoneStatus();
     if (p.startsWith('/api/control/')) {
       const a = p.split('/').pop();
       const m = {pause: ['PUT', '/me/player/pause'], resume: ['PUT', '/me/player/play'], next: ['POST', '/me/player/next'],
